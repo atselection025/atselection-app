@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="AT Selection Dewan Devdi Wholesale Kids & Girls Ethnic Wear Catalog - Plazzo Sets, Saree Gowns, Frocks">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="AT Selection">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>AT Selection - Wholesale Catalog | Dewan Devdi Hyderabad</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <style>
+    #dev-qr-pill {
+      position: fixed;
+      bottom: 92px;
+      right: 14px;
+      z-index: 999999;
+      background: linear-gradient(135deg, #8B0000, #5c0000);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 24px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      cursor: pointer;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 11.5px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1.5px solid #ffd700;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    @media (max-width: 900px), (hover: none) and (pointer: coarse) {
+      #dev-qr-pill, #dev-qr-modal {
+        display: none !important;
+      }
+    }
+    #dev-qr-dismiss {
+      margin-left: 4px;
+      padding: 0 4px;
+      font-size: 14px;
+      line-height: 1;
+      opacity: 0.85;
+    }
+    #dev-qr-dismiss:hover { opacity: 1; }
+    #dev-qr-pill:hover {
+      transform: scale(1.03);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    }
+    #dev-qr-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7);
+      z-index: 1000000;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #dev-qr-card {
+      background: #fff;
+      padding: 24px;
+      border-radius: 16px;
+      max-width: 320px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      position: relative;
+      border: 3px solid #8B0000;
+    }
+    #dev-qr-close {
+      position: absolute;
+      top: 10px; right: 14px;
+      font-size: 24px;
+      cursor: pointer;
+      color: #666;
+      font-weight: bold;
+    }
+    #dev-qr-close:hover { color: #000; }
+  </style>
+
+  <div id="dev-qr-pill" onclick="document.getElementById('dev-qr-modal').style.display='flex'">
+    <span>📱</span>
+    <span>Mobile QR</span>
+    <span id="dev-qr-dismiss" title="Hide" onclick="event.stopPropagation();document.getElementById('dev-qr-pill').style.display='none'">&times;</span>
+  </div>
+
+  <div id="dev-qr-modal" onclick="if(event.target===this)this.style.display='none'">
+    <div id="dev-qr-card">
+      <span id="dev-qr-close" onclick="document.getElementById('dev-qr-modal').style.display='none'">&times;</span>
+      <h3 style="margin:0 0 6px; color:#8B0000; font-size:17px;">📱 Developer Mobile Scanner</h3>
+      <p style="margin:0 0 14px; color:#555; font-size:12.5px;">Point your phone camera or WhatsApp scanner here to open the app automatically on your mobile:</p>
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=https://shipments-period-acre-dean.trycloudflare.com" width="220" height="220" style="border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.15);" alt="QR Code" />
+      <a href="https://shipments-period-acre-dean.trycloudflare.com" target="_blank" style="display:block; margin-top:8px; color:#8B0000; font-weight:bold; font-size:12px; text-decoration:underline;">Click to open live link ↗</a>
+      <div style="margin-top:12px; background:#fff8e1; border:1px solid #ffd54f; border-radius:8px; padding:6px 10px; font-size:11px; color:#6d4c41; font-weight:600;">
+        ⚡ Direct Live Localhost Sync
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    if (!isLocalHost || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 900) {
+      var qrPill = document.getElementById('dev-qr-pill');
+      var qrModal = document.getElementById('dev-qr-modal');
+      if (qrPill) qrPill.remove();
+      if (qrModal) qrModal.remove();
+    }
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (registrations) {
+        for (var i = 0; i < registrations.length; i++) {
+          registrations[i].unregister();
+        }
+      }).catch(function () {});
+    }
+    if ('caches' in window) {
+      caches.keys().then(function (names) {
+        for (var i = 0; i < names.length; i++) {
+          caches.delete(names[i]);
+        }
+      }).catch(function () {});
+    }
+  </script>
+  <script src="flutter_bootstrap.js?v=20261208_1935" async></script>
+</body>
+</html>

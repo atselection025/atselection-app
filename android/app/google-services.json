@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "538864608768",
+    "project_id": "atselection-app",
+    "storage_bucket": "atselection-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:538864608768:android:828f662218416bb12f1ae5",
+        "android_client_info": {
+          "package_name": "in.atselection.at_selection_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARgqg3LBV4yM7w6Q34nVoPG5M5aCiaHwY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

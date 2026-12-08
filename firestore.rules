@@ -1,0 +1,234 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures
+    // for the AT Selection OTP Access Gate (project: atselection-app):
+    //
+    // 1. Collection: otp_requests
+    //    Document ID: {requestId}
+    //    Fields:
+    //      - phone: string (required, trimmed length 8..20) - Visitor phone number (PII)
+    //      - name: string (required, length 0..80) - Visitor or shop name (PII)
+    //      - role: string (required, 'customer' | 'developer') - Requested access role
+    //      - requestedHours: int (required, 3 | 12 | 24) - Requested access duration in hours
+    //      - device: string (required, trimmed length 1..40) - Device/platform descriptor
+    //      - status: string (required, 'pending' on create; 'pending' | 'approved' | 'rejected' on owner update)
+    //      - createdAtMs: int (required, > 0, immutable) - Creation epoch time in ms
+    //      - requesterUid: string (required, == request.auth.uid on create, immutable) - Requester Firebase Auth UID
+    //
+    // 2. Collection: otp_grants
+    //    Document ID: {grantId} (SHA-256 hex digest of salted "<phone>:<4digitOtp>")
+    //    Fields (NO PII stored here):
+    //      - active: bool (required) - Whether grant is currently active
+    //      - role: string (required, 'customer' | 'developer') - Granted access role
+    //      - durationHours: int (required, 3 | 12 | 24) - Granted access duration in hours
+    //      - expiresAtMs: int (required, > 0) - Expiration epoch time in ms
+    //      - phoneLast4: string (required, length 1..6) - Masked phone suffix
+    //      - createdAtMs: int (required, > 0) - Creation epoch time in ms
+    //      - grantedByUid: string (required, == request.auth.uid) - Owner Firebase Auth UID
+    //
+    // 3. Collection: owner_otp_log
+    //    Document ID: {grantId} (matches corresponding otp_grants/{grantId})
+    //    Fields (Owner-only directory with PII):
+    //      - phone: string (required, trimmed length 6..24) - Visitor phone number (PII)
+    //      - name: string (required, length 0..80) - Visitor or shop name (PII)
+    //      - role: string (required, 'customer' | 'developer') - Granted access role
+    //      - otp: string (required, length 4) - Issued 4-digit OTP
+    //      - durationHours: int (required, 3 | 12 | 24) - Granted access duration in hours
+    //      - expiresAtMs: int (required, > 0) - Expiration epoch time in ms
+    //      - active: bool (required) - Whether grant is active or revoked
+    //      - createdAtMs: int (required, > 0) - Creation epoch time in ms
+    //      - grantedByUid: string (required, == request.auth.uid) - Owner Firebase Auth UID
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the caller is authenticated (Anonymous Auth for visitors or Owner account)
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAuthenticated() {
+      return isSignedIn();
+    }
+
+    // Check if the caller is the verified AT Selection Showroom Owner
+    function isOwner() {
+      return isAuthenticated() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'atselection025@gmail.com';
+    }
+
+    // Verify UID field on create matches the authenticated caller
+    function uidUnchanged(field) {
+      return field in request.resource.data &&
+             request.resource.data[field] is string &&
+             request.resource.data[field] == request.auth.uid;
+    }
+
+    // Verify UID field is not modified on update
+    function uidNotModified(field) {
+      return field in request.resource.data &&
+             field in resource.data &&
+             request.resource.data[field] == resource.data[field];
+    }
+
+    // Enforce exact field schema (all required fields present, no extraneous fields)
+    function hasExactFields(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+
+    // Validate that specified immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string type and inclusive length bounds
+    function validStringLength(data, field, minLen, maxLen) {
+      return data[field] is string &&
+             data[field].size() >= minLen &&
+             data[field].size() <= maxLen;
+    }
+
+    // Validate positive 64-bit integer
+    function isPositiveInt(data, field) {
+      return data[field] is int && data[field] > 0;
+    }
+
+    // Validate allowed access roles
+    function isValidRole(role) {
+      return role is string && role in ['customer', 'developer'];
+    }
+
+    // Validate allowed OTP duration hours
+    function isValidDurationHours(hours) {
+      return hours is int && hours in [3, 12, 24];
+    }
+
+    // ===============================================================
+    // Domain Validators (CRITICAL: Called on BOTH create and update)
+    // ===============================================================
+
+    function isValidOtpRequest(data) {
+      return hasExactFields(data, [
+               'phone', 'name', 'role', 'requestedHours',
+               'device', 'status', 'createdAtMs', 'requesterUid'
+             ]) &&
+             validStringLength(data, 'phone', 8, 20) &&
+             data.phone.trim().size() >= 8 &&
+             validStringLength(data, 'name', 0, 80) &&
+             isValidRole(data.role) &&
+             isValidDurationHours(data.requestedHours) &&
+             validStringLength(data, 'device', 1, 40) &&
+             data.device.trim().size() >= 1 &&
+             data.status is string &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             isPositiveInt(data, 'createdAtMs') &&
+             validStringLength(data, 'requesterUid', 1, 128);
+    }
+
+    function isValidOtpGrant(data) {
+      return hasExactFields(data, [
+               'active', 'role', 'durationHours', 'expiresAtMs',
+               'phoneLast4', 'createdAtMs', 'grantedByUid'
+             ]) &&
+             data.active is bool &&
+             isValidRole(data.role) &&
+             isValidDurationHours(data.durationHours) &&
+             isPositiveInt(data, 'expiresAtMs') &&
+             validStringLength(data, 'phoneLast4', 1, 6) &&
+             isPositiveInt(data, 'createdAtMs') &&
+             data.grantedByUid is string &&
+             data.grantedByUid == request.auth.uid;
+    }
+
+    function isValidOwnerOtpLog(data) {
+      return hasExactFields(data, [
+               'phone', 'name', 'role', 'otp', 'durationHours',
+               'expiresAtMs', 'active', 'createdAtMs', 'grantedByUid'
+             ]) &&
+             validStringLength(data, 'phone', 6, 24) &&
+             data.phone.trim().size() >= 6 &&
+             validStringLength(data, 'name', 0, 80) &&
+             isValidRole(data.role) &&
+             data.otp is string &&
+             data.otp.size() == 4 &&
+             isValidDurationHours(data.durationHours) &&
+             isPositiveInt(data, 'expiresAtMs') &&
+             data.active is bool &&
+             isPositiveInt(data, 'createdAtMs') &&
+             data.grantedByUid is string &&
+             data.grantedByUid == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Visitor OTP access requests (contains PII: phone, name).
+    // Signed-in visitors (including Anonymous Auth) may create pending requests
+    // tied to their own UID. Only the verified Showroom Owner can read,
+    // update status, or delete requests.
+    match /otp_requests/{requestId} {
+      allow get, list: if isOwner();
+
+      allow create: if isSignedIn() &&
+                       isValidOtpRequest(request.resource.data) &&
+                       request.resource.data.status == 'pending' &&
+                       uidUnchanged('requesterUid');
+
+      allow update: if isOwner() &&
+                       isValidOtpRequest(request.resource.data) &&
+                       uidNotModified('requesterUid') &&
+                       areImmutableFieldsUnchanged(['createdAtMs']);
+
+      allow delete: if isOwner();
+    }
+
+    // Salted SHA-256 OTP grants (NO PII stored here).
+    // Signed-in visitors may only 'get' a specific grant by its exact SHA-256 ID.
+    // Collection listing and all mutations are restricted strictly to the Owner.
+    match /otp_grants/{grantId} {
+      allow get: if isSignedIn();
+      allow list: if isOwner();
+
+      allow create: if isOwner() &&
+                       isValidOtpGrant(request.resource.data);
+
+      allow update: if isOwner() &&
+                       isValidOtpGrant(request.resource.data);
+
+      allow delete: if isOwner();
+    }
+
+    // Private Owner OTP directory (contains full phone, name, and 4-digit OTP).
+    // Strictly restricted to the verified Showroom Owner.
+    match /owner_otp_log/{grantId} {
+      allow read: if isOwner();
+
+      allow create: if isOwner() &&
+                       isValidOwnerOtpLog(request.resource.data);
+
+      allow update: if isOwner() &&
+                       isValidOwnerOtpLog(request.resource.data);
+
+      allow delete: if isOwner();
+    }
+
+    // Default deny rule for all other collections and paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
